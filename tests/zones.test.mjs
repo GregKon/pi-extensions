@@ -1029,7 +1029,10 @@ test("formatGoDiffTable includes the description line within the table width bud
   const line = table.split("\n").find((l) => l.includes(DESCRIPTION));
   assert.ok(line, "description line must be present as a standalone line");
   // Column caps: 36+9+12+9+12+29 = 107 plus five " | " separators = 122.
-  assert.ok(line.length <= 122, `description line length ${line.length} exceeds the 122-char budget`);
+  // Assert the widest rendered line, not just the description: an overflowing
+  // table row is what actually breaks the panel, and the description is short.
+  const widest = Math.max(...table.split("\n").map((l) => l.length));
+  assert.ok(widest <= 122, `widest table line ${widest} exceeds the 122-char budget`);
 });
 
 test("computePriceDiff re-baselines on a source or plan change", () => {
