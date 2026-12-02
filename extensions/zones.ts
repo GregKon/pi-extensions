@@ -1743,7 +1743,7 @@ export default function (pi: ExtensionAPI) {
 
   // OpenCode Go and OpenRouter diff: /go-diff
   pi.registerCommand("go-diff", {
-    description: "Show OpenCode Go limits, OpenRouter market pricing, and daily diff table (\"/go-diff clear\" hides the panel)",
+    description: "Show OpenCode Go limits and OpenRouter pricing. \"/go-diff all\" = full table (editor), \"/go-diff clear\" = hide the panel",
     handler: async (_args, ctx) => {
       // "/go-diff clear" hides the panel rendered by a previous run.
       const arg = String(_args ?? "").trim().toLowerCase();
@@ -1773,12 +1773,20 @@ export default function (pi: ExtensionAPI) {
       } catch {
         // file copy is best-effort only
       }
-      // TUI: long output has no scrollback of its own, and a string[] widget is capped at 10
-      // lines by pi (MAX_WIDGET_LINES). A prefilled editor shows the whole table and is
-      // dismissed with Esc, so the prompt always comes back. Print mode keeps stdout.
-      if (ctx?.mode === "tui" && ctx?.ui?.editor) {
+      // TUI has no scrollback of its own and pi caps string[] widgets at MAX_WIDGET_LINES=10.
+      // The editor, in turn, opens with the cursor at the end (scrolled to the bottom), while
+      // the interesting rows are the top ones. So: default = widget with the head of the table,
+      // "/go-diff all" = full table in the editor, "/go-diff clear" = hide the widget.
+      const wantAll = arg === "all" || arg === "full" || arg === "long";
+      if (ctx?.mode === "tui" && wantAll && ctx?.ui?.editor) {
         await ctx.ui.editor("OpenCode Go / OpenRouter (Esc closes)", table);
         ctx?.ui?.notify?.(`Go/OpenRouter table saved: ${out}`, "info");
+      } else if (ctx?.mode === "tui" && ctx?.ui?.setWidget) {
+        ctx.ui.setWidget("go-diff", table.split("\n").slice(0, 10), { placement: "aboveEditor" });
+        ctx?.ui?.notify?.(
+          `Go/OpenRouter: top of table · "/go-diff all" = full · "/go-diff clear" = hide · file: ${out}`,
+          "info",
+        );
       } else {
         console.log(table);
         ctx?.ui?.notify?.("OpenCode Go / OpenRouter diff table printed to console", "info");
