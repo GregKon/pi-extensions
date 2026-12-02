@@ -1767,17 +1767,18 @@ export default function (pi: ExtensionAPI) {
         return;
       }
       const table = formatGoDiffTable(todayData);
-      // TUI: render as a widget panel (visible, does not flood the transcript) plus a file copy.
-      // "/go-diff clear" removes the panel. Print mode keeps writing to stdout.
-      if (ctx?.mode === "tui") {
-        ctx?.ui?.setWidget?.("go-diff", table.split("\n"), { placement: "aboveEditor" });
-        const out = join(tmpdir(), `opencode-go-table-${dayStamp()}.txt`);
-        try {
-          writeFileSync(out, table + "\n", "utf8");
-          ctx?.ui?.notify?.(`Go/OpenRouter panel shown · file: ${out} · "/go-diff clear" hides it`, "info");
-        } catch {
-          ctx?.ui?.notify?.('Go/OpenRouter panel shown · "/go-diff clear" hides it', "info");
-        }
+      const out = join(tmpdir(), `opencode-go-table-${dayStamp()}.txt`);
+      try {
+        writeFileSync(out, table + "\n", "utf8");
+      } catch {
+        // file copy is best-effort only
+      }
+      // TUI: long output has no scrollback of its own, and a string[] widget is capped at 10
+      // lines by pi (MAX_WIDGET_LINES). A prefilled editor shows the whole table and is
+      // dismissed with Esc, so the prompt always comes back. Print mode keeps stdout.
+      if (ctx?.mode === "tui" && ctx?.ui?.editor) {
+        await ctx.ui.editor("OpenCode Go / OpenRouter (Esc closes)", table);
+        ctx?.ui?.notify?.(`Go/OpenRouter table saved: ${out}`, "info");
       } else {
         console.log(table);
         ctx?.ui?.notify?.("OpenCode Go / OpenRouter diff table printed to console", "info");
