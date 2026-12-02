@@ -439,7 +439,7 @@ test("formatGoDiffTable formats a table with required columns", () => {
   assert.match(table, /glm5\.3flash/);
   assert.match(table, /\|\s*60\s*\|/);
   assert.match(table, /—\/—/);
-  assert.match(table, /\|\s*\.041\/\.12\s*\|/);
+  assert.match(table, /\|\s*0\.04\/0\.12\s*\|/);
   assert.match(table, /limit 15>60/);
 });
 
@@ -895,7 +895,7 @@ test("formatGoDiffTable sorts by limit desc, unlimited first, ties A–Z, remove
   ]);
 });
 
-test("formatGoDiffTable fmtPrice collapses leading zero and keeps 3-decimal distinctions", () => {
+test("formatGoDiffTable price cells keep equal width and a leading zero", () => {
   const current = {
     schemaVersion: 2,
     date: "2026-10-21",
@@ -916,15 +916,17 @@ test("formatGoDiffTable fmtPrice collapses leading zero and keeps 3-decimal dist
     openrouter: { models: {} },
   };
   const table = mod.formatGoDiffTable(current, current);
-  assert.match(table, /\.006\/\.008/);
+  // Below 10: two decimals; from 10 up: one decimal. Leading zero always kept.
+  assert.match(table, /\|\s*<0\.01\/<0\.01\s*\|/);
+  assert.match(table, /\|\s*100\.0\/\s*10\.0\s*\|/);
+  // Cache column keeps three decimals so tiny values stay distinguishable.
   assert.match(table, /\.125\/\.132/);
-  assert.match(table, /\|\s*100\/10\s*\|/);
-  assert.match(table, /\|\s*\.19\/4\s*\|/);
-  assert.match(table, /Free\/Free/);
-  assert.match(table, /—\/—/);
+  assert.match(table, /\.19\/4/);
+  assert.match(table, /Free\/\s*Free/);
+  assert.match(table, /\u2014\/\s*\u2014/);
 });
 
-test("formatGoDiffTable fmtPrice renders sub-cent prices as <.001 and exact zero as Free", () => {
+test("formatGoDiffTable renders sub-cent prices with the <0.01 marker", () => {
   const current = {
     schemaVersion: 2,
     date: "2026-10-21",
@@ -938,12 +940,10 @@ test("formatGoDiffTable fmtPrice renders sub-cent prices as <.001 and exact zero
     openrouter: { models: {} },
   };
   const table = mod.formatGoDiffTable(current, current);
-  // A single sub-cent side must not collapse to Free.
-  assert.match(table, /<\.001\/.5/, "single sub-cent input must render <.001, not Free");
-  // Both sides sub-cent overflow the 10-char In/Out cap and end-truncate.
-  // Real Go/OpenRouter prices never reach this range, so the truncation is accepted.
-  assert.match(table, /<\.001\/<\.0…/, "both-sides sub-cent pair truncates to <.001/<.0…");
-  assert.match(table, /Free\/Free/, "exactly zero still renders Free");
+  // A negative-effective (sub-cent) side must never read as free.
+  assert.match(table, /<0\.01\/\s*0\.50/, "single sub-cent input must render <0.01, not Free");
+  assert.match(table, /<0\.01\/<0\.01/, "both-sides sub-cent pair keeps the <0.01 marker");
+  assert.match(table, /Free\/\s*Free/, "exactly zero still renders Free");
 });
 
 test("formatGoDiffTable tie-breaks equal limits alphabetically A→Z", () => {

@@ -701,6 +701,19 @@ function truncateSummary(summary: string, maxLen = 118): string {
   return `${sliced}…${hintText}`;
 }
 
+/**
+ * In/Out columns: leading zero, 2 decimals below 10 and 1 decimal from 10 up
+ * (e.g. 0.15, 4.40, 15.0) so every number keeps the same width. OpenRouter
+ * reports -1000000 for "price varies"; those collapse to an em dash.
+ */
+function fmtPricePair(val: number | undefined): string {
+  if (val === undefined || val <= -1) return "\u2014";
+  if (val === 0) return "Free";
+  // Sub-cent prices must not round to 0.00, which would read as free.
+  if (val < 0.01) return "<0.01";
+  return val >= 10 ? val.toFixed(1) : val.toFixed(2);
+}
+
 function fmtPrice(val: number | undefined): string {
   if (val === undefined) return "—";
   if (val === 0) return "Free";
@@ -778,7 +791,7 @@ export function formatGoDiffTable(
     if (orEntry) matchedCount++;
 
     const inOutStr = entry.price
-      ? `${fmtPrice(entry.price.input)}/${fmtPrice(entry.price.output)}`
+      ? `${fmtPricePair(entry.price.input)}/${fmtPricePair(entry.price.output)}`
       : "—/—";
 
     let cacheStr = "—/—";
@@ -793,7 +806,7 @@ export function formatGoDiffTable(
     }
 
     const orPriceStr = orEntry
-      ? `${fmtPrice(orEntry.price.input)}/${fmtPrice(orEntry.price.output)}`
+      ? `${fmtPricePair(orEntry.price.input)}/${fmtPricePair(orEntry.price.output)}`
       : "—";
 
     let status = "ok";
@@ -854,7 +867,7 @@ export function formatGoDiffTable(
     const limitStr = remEntry.limit === "unlimited" ? "unlimited" : String(remEntry.limit);
     const limitRank = remEntry.limit === "unlimited" ? Infinity : remEntry.limit;
     const inOutStr = remEntry.price
-      ? `${fmtPrice(remEntry.price.input)}/${fmtPrice(remEntry.price.output)}`
+      ? `${fmtPricePair(remEntry.price.input)}/${fmtPricePair(remEntry.price.output)}`
       : "—/—";
     const cacheStr = remEntry.price
       ? `${fmtPrice(remEntry.price.cachedRead)}/${fmtPrice(remEntry.price.cachedWrite)}`
@@ -876,8 +889,27 @@ export function formatGoDiffTable(
     return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
   });
 
+  // Right-align both halves of the "a/b" price cells so decimal separators line up.
+  const alignPairColumn = (idx: number) => {
+    let wIn = 1;
+    let wOut = 1;
+    for (const r of rows) {
+      const parts = (r.cells[idx] ?? "").split("/");
+      if (parts.length !== 2) continue;
+      wIn = Math.max(wIn, parts[0].length);
+      wOut = Math.max(wOut, parts[1].length);
+    }
+    for (const r of rows) {
+      const parts = (r.cells[idx] ?? "").split("/");
+      if (parts.length !== 2) continue;
+      r.cells[idx] = `${parts[0].padStart(wIn)}/${parts[1].padStart(wOut)}`;
+    }
+  };
+  alignPairColumn(2);
+  alignPairColumn(4);
+
   const headers = ["Model", "Limit", "In/Out", "Cache", "OR In/Out", "Status"];
-  const caps = [36, 9, 10, 9, 10, 29];
+  const caps = [36, 9, 12, 9, 12, 29];
   // 36+9+10+9+10+29 + 5*3 separators = 118, enforced by construction.
   const cappedRows = rows.map(({ cells }) =>
     cells.map((cell, i) => (cell.length > caps[i] ? cell.slice(0, caps[i] - 1) + "…" : cell)),
