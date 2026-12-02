@@ -1760,9 +1760,19 @@ export default function (pi: ExtensionAPI) {
         return;
       }
       const table = formatGoDiffTable(todayData);
-      console.log(table);
-      if (ctx?.ui?.notify) {
-        ctx.ui.notify("OpenCode Go / OpenRouter diff table printed to console", "info");
+      // In TUI a long console.log drowns the transcript and offers no way back:
+      // write the table to a file and announce the path instead. Print mode keeps stdout.
+      if (ctx?.mode === "tui") {
+        const out = join(tmpdir(), `opencode-go-table-${dayStamp()}.txt`);
+        try {
+          writeFileSync(out, table + "\n", "utf8");
+          ctx?.ui?.notify?.(`Go/OpenRouter table: ${out}`, "info");
+        } catch {
+          ctx?.ui?.notify?.("Go/OpenRouter table: write failed", "warning");
+        }
+      } else {
+        console.log(table);
+        ctx?.ui?.notify?.("OpenCode Go / OpenRouter diff table printed to console", "info");
       }
     },
   });
