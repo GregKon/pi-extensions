@@ -1743,8 +1743,15 @@ export default function (pi: ExtensionAPI) {
 
   // OpenCode Go and OpenRouter diff: /go-diff
   pi.registerCommand("go-diff", {
-    description: "Show OpenCode Go limits, OpenRouter market pricing, and daily diff table",
+    description: "Show OpenCode Go limits, OpenRouter market pricing, and daily diff table (\"/go-diff clear\" hides the panel)",
     handler: async (_args, ctx) => {
+      // "/go-diff clear" hides the panel rendered by a previous run.
+      const arg = String(_args ?? "").trim().toLowerCase();
+      if (arg === "clear" || arg === "hide") {
+        ctx?.ui?.setWidget?.("go-diff", undefined);
+        ctx?.ui?.notify?.("Go/OpenRouter panel cleared", "info");
+        return;
+      }
       let todayData = loadTodayCache();
       if (!todayData) {
         fetchGoPrices();
@@ -1760,15 +1767,16 @@ export default function (pi: ExtensionAPI) {
         return;
       }
       const table = formatGoDiffTable(todayData);
-      // In TUI a long console.log drowns the transcript and offers no way back:
-      // write the table to a file and announce the path instead. Print mode keeps stdout.
+      // TUI: render as a widget panel (visible, does not flood the transcript) plus a file copy.
+      // "/go-diff clear" removes the panel. Print mode keeps writing to stdout.
       if (ctx?.mode === "tui") {
+        ctx?.ui?.setWidget?.("go-diff", table.split("\n"), { placement: "aboveEditor" });
         const out = join(tmpdir(), `opencode-go-table-${dayStamp()}.txt`);
         try {
           writeFileSync(out, table + "\n", "utf8");
-          ctx?.ui?.notify?.(`Go/OpenRouter table: ${out}`, "info");
+          ctx?.ui?.notify?.(`Go/OpenRouter panel shown · file: ${out} · "/go-diff clear" hides it`, "info");
         } catch {
-          ctx?.ui?.notify?.("Go/OpenRouter table: write failed", "warning");
+          ctx?.ui?.notify?.('Go/OpenRouter panel shown · "/go-diff clear" hides it', "info");
         }
       } else {
         console.log(table);
