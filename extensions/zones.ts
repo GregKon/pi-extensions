@@ -1743,15 +1743,8 @@ export default function (pi: ExtensionAPI) {
 
   // OpenCode Go and OpenRouter diff: /go-diff
   pi.registerCommand("go-diff", {
-    description: "Show OpenCode Go limits, OpenRouter market pricing, and daily diff table (\"/go-diff clear\" hides the panel)",
+    description: "Show OpenCode Go limits, OpenRouter market pricing, and daily diff table",
     handler: async (_args, ctx) => {
-      // "/go-diff clear" hides the panel rendered by a previous run.
-      const arg = String(_args ?? "").trim().toLowerCase();
-      if (arg === "clear" || arg === "hide") {
-        ctx?.ui?.setWidget?.("go-diff", undefined);
-        ctx?.ui?.notify?.("Go/OpenRouter panel cleared", "info");
-        return;
-      }
       let todayData = loadTodayCache();
       if (!todayData) {
         fetchGoPrices();
