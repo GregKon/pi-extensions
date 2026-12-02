@@ -6,7 +6,7 @@
     "pi",
     "extension"
   ],
-  "version": "0.7.22",
+  "version": "0.7.23",
   "license": "MIT",
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*"

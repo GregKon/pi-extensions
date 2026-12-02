@@ -771,12 +771,14 @@ export function formatGoDiffTable(
   const priceChangeMap = new Map(diff.opencode.priceChanged.map((m) => [m.model, m]));
   const orChangeMap = new Map(diff.openrouter.changed.map((m) => [m.model, m]));
 
-  const DESCRIPTION = "Prices: USD per 1M tokens · Limit: USD/month · sorted by limit desc, ties A–Z";
+  const DESCRIPTION =
+    "Prices: USD per 1M tokens · Limit: USD/month · sorted by limit desc; ties: cheaper output first, then A–Z";
 
   const rows: Array<{
     cells: string[];
     name: string;
     limitRank: number;
+    outPrice?: number;
     removed: boolean;
   }> = [];
   let matchedCount = 0;
@@ -858,6 +860,7 @@ export function formatGoDiffTable(
       cells: [truncateModelName(modelKey), limitStr, inOutStr, cacheStr, orPriceStr, status],
       name: modelKey,
       limitRank,
+      outPrice: entry.price?.output,
       removed: false,
     });
   }
@@ -876,6 +879,7 @@ export function formatGoDiffTable(
       cells: [truncateModelName(rem.model), limitStr, inOutStr, cacheStr, "—", "removed"],
       name: rem.model,
       limitRank,
+      outPrice: remEntry.price?.output,
       removed: true,
     });
   }
@@ -886,6 +890,10 @@ export function formatGoDiffTable(
   rows.sort((a, b) => {
     if (a.removed !== b.removed) return a.removed ? 1 : -1;
     if (a.limitRank !== b.limitRank) return b.limitRank - a.limitRank;
+    // Equal limit: cheaper output first; unknown price sorts last, then A–Z.
+    const ao = a.outPrice ?? Number.POSITIVE_INFINITY;
+    const bo = b.outPrice ?? Number.POSITIVE_INFINITY;
+    if (ao !== bo) return ao - bo;
     return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
   });
 
@@ -910,7 +918,7 @@ export function formatGoDiffTable(
 
   const headers = ["Model", "Limit", "In/Out", "Cache", "OR In/Out", "Status"];
   const caps = [36, 9, 12, 9, 12, 29];
-  // 36+9+10+9+10+29 + 5*3 separators = 118, enforced by construction.
+  // 36+9+12+9+12+29 = 107 plus 5*3 separator chars = 122, enforced by construction.
   const cappedRows = rows.map(({ cells }) =>
     cells.map((cell, i) => (cell.length > caps[i] ? cell.slice(0, caps[i] - 1) + "…" : cell)),
   );

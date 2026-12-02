@@ -946,6 +946,31 @@ test("formatGoDiffTable renders sub-cent prices with the <0.01 marker", () => {
   assert.match(table, /Free\/\s*Free/, "exactly zero still renders Free");
 });
 
+test("formatGoDiffTable tie-breaks equal limits by cheaper output price", () => {
+  const current = {
+    schemaVersion: 2,
+    date: "2026-10-21",
+    opencode: {
+      models: {
+        "pricey-60": { limit: 60, price: { input: 0.2, output: 3.0 } },
+        "cheap-60": { limit: 60, price: { input: 0.9, output: 0.1 } },
+        "medium-60": { limit: 60, price: { input: 0.05, output: 1.5 } },
+        "no-price-60": { limit: 60 },
+        "big-limit": { limit: 200, price: { input: 5, output: 9 } },
+      },
+    },
+    openrouter: { models: {} },
+  };
+  const table = mod.formatGoDiffTable(current, current);
+  const order = ["big-limit", "cheap-60", "medium-60", "pricey-60", "no-price-60"]
+    .map((n) => table.indexOf(n))
+    .filter((i) => i >= 0);
+  assert.equal(order.length, 5, "all rows rendered");
+  for (let i = 1; i < order.length; i += 1) {
+    assert.ok(order[i] > order[i - 1], "rows must follow limit desc, then cheaper output, then name");
+  }
+});
+
 test("formatGoDiffTable tie-breaks equal limits alphabetically A→Z", () => {
   const previous = {
     schemaVersion: 2,
@@ -986,7 +1011,7 @@ test("formatGoDiffTable tie-breaks equal limits alphabetically A→Z", () => {
   ]);
 });
 
-test("formatGoDiffTable includes the description line within the 118-char budget", () => {
+test("formatGoDiffTable includes the description line within the table width budget", () => {
   const current = {
     schemaVersion: 2,
     date: "2026-10-21",
@@ -998,11 +1023,13 @@ test("formatGoDiffTable includes the description line within the 118-char budget
     openrouter: { models: {} },
   };
   const table = mod.formatGoDiffTable(current, current);
-  const DESCRIPTION = "Prices: USD per 1M tokens · Limit: USD/month · sorted by limit desc, ties A–Z";
+  const DESCRIPTION =
+    "Prices: USD per 1M tokens · Limit: USD/month · sorted by limit desc; ties: cheaper output first, then A–Z";
   assert.ok(table.includes(DESCRIPTION), "table must contain the exact description line");
   const line = table.split("\n").find((l) => l.includes(DESCRIPTION));
   assert.ok(line, "description line must be present as a standalone line");
-  assert.ok(line.length <= 118, `description line length ${line.length} exceeds 118 characters`);
+  // Column caps: 36+9+12+9+12+29 = 107 plus five " | " separators = 122.
+  assert.ok(line.length <= 122, `description line length ${line.length} exceeds the 122-char budget`);
 });
 
 test("computePriceDiff re-baselines on a source or plan change", () => {
