@@ -58,7 +58,7 @@
  *
  * Prompt gate — only at session start (also on /resume) and when the model changes:
  *   green  -> nothing
- *   yellow -> ask once: user must type "yes" before the prompt is sent
+ *   yellow -> ask once: user must answer "yes" or "y" ([yes/no]) before the prompt is sent
  *   red    -> ask twice
  * Once confirmed, the rest of the prompts in that session pass normally.
  * Gate runs only in interactive (TUI) mode; it never blocks rpc/print/json.
@@ -1720,10 +1720,9 @@ export default function (pi: ExtensionAPI) {
     let ok = true;
     for (let i = 0; i < asks; i++) {
       const answer = await ctx.ui.input(
-        `Are you sure to send to this model: ${label} since it is ${zone}. Type 'yes' to send`,
-        "yes",
+        `Are you sure to send to this model: ${label} since it is ${zone}? [yes/no]`,
       );
-      if ((answer ?? "").trim().toLowerCase() !== "yes") {
+      if (!["yes", "y"].includes((answer ?? "").trim().toLowerCase())) {
         ok = false;
         break;
       }
@@ -1734,7 +1733,7 @@ export default function (pi: ExtensionAPI) {
       return { action: "continue" };
     }
 
-    ctx.ui.notify(`Prompt NOT sent to ${label} (${zone}). Type 'yes' next time to allow.`, "warning");
+    ctx.ui.notify(`Prompt NOT sent to ${label} (${zone}). Answer 'yes' or 'y' next time to allow [yes/no].`, "warning");
     return { action: "handled" };
   });
 

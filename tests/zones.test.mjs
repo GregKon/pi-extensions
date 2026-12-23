@@ -52,7 +52,7 @@ function makeCtx(cwd, { mode = "tui", answer = true, hasUI = mode !== "print", i
       abort() { calls.aborted = true; },
       ui: {
         confirm: async (title, message) => { calls.confirm.push({ title, message }); return answer; },
-        input: async (prompt, _placeholder) => { calls.input.push({ prompt }); return inputAnswer; },
+        input: async (prompt, placeholder) => { calls.input.push({ prompt, placeholder }); return inputAnswer; },
         notify: (m, level) => calls.notify.push({ m, level }),
         setStatus() {},
         theme: { bold: (s) => s, fg: (_c, s) => s },
@@ -250,6 +250,22 @@ test("contributor model in id gets zone red even when name is neutral", async ()
   // zone=red: first "no" → rejected, 1 call only (breaks early)
   assert.equal(calls.input.length, 1, "first 'no' must stop immediately");
   assert.equal(r?.action, "handled", "prompt must be swallowed on rejection");
+});
+
+test("zone gate uses [yes/no] with no default and accepts only yes/y", async () => {
+  for (const [answer, allow] of [
+    ["y", true], ["yes", true], [" YES ", true], ["Yes", true],
+    ["no", false], ["n", false], ["", false], ["tak", false], ["t", false], ["xyz", false],
+  ]) {
+    const h = load(CLEAN);
+    const { ctx, calls } = makeCtx(PLAIN, { inputAnswer: answer });
+    ctx.model = { provider: "opencode-go", id: "muse-spark-1.3-contributor", name: "Muse Spark 1.3 Contributor", baseUrl: "" };
+    await start(h, ctx);
+    const r = await input(h, {}, ctx);
+    assert.equal(calls.input[0].prompt.endsWith("[yes/no]"), true, `prompt must end with [yes/no] for ${JSON.stringify(answer)}`);
+    assert.equal(calls.input[0].placeholder, undefined, "no prefilled default");
+    assert.equal(r?.action === "handled", !allow, `wrong outcome for ${JSON.stringify(answer)}`);
+  }
 });
 
 test("no Polish left in the public extensions", () => {
