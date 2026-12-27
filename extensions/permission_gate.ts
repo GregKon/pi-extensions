@@ -91,8 +91,8 @@ function piHooksPin(settings: Record<string, unknown>): string | undefined {
     const source =
       typeof entry === "string"
         ? entry
-        : entry && typeof entry === "object" && typeof (entry as { source?: unknown }).source === "string"
-          ? ((entry as { source: string }).source)
+        : typeof (entry as { source?: unknown })?.source === "string"
+          ? (entry as { source: string }).source
           : "";
     if (!source.includes("prateekmedia/pi-hooks")) continue;
     const pin = source.split("@").pop() ?? "";
